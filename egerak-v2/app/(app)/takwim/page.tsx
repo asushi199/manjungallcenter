@@ -5,6 +5,7 @@ import {
   listTakwimForYearSearch,
 } from "@/lib/actions/takwim";
 import { listAllSektors } from "@/lib/actions/users";
+import { getPpdUserName } from "@/lib/actions/ppd-setting";
 import { requireUser } from "@/lib/rbac";
 import { TZ } from "@/lib/dates";
 import {
@@ -41,6 +42,7 @@ export default async function TakwimPage({
   const searchTerm = normalizeTakwimSearchTerm(sp.q);
   const canCreateTakwim = canAddTakwim(user.peranan);
   const allowedAddSektorIds = canCreateTakwim ? await listAllowedTakwimCreateSektorIds() : [];
+  const ppdUserName = await getPpdUserName();
   const items = searchTerm
     ? await listTakwimForYearSearch({
         year: month.slice(0, 4),
@@ -63,6 +65,7 @@ export default async function TakwimPage({
       showOther={showOther}
       searchTerm={searchTerm}
       canCreateTakwim={canCreateTakwim}
+      ppdUserName={ppdUserName}
       addSektors={sektors
         .filter((s) => allowedAddSektorIds == null || allowedAddSektorIds.includes(s.id))
         .map((s) => ({ id: s.id, code: s.code, name: s.name }))}

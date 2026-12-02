@@ -20,6 +20,7 @@ import {
   resolveBookableRoomCode,
   syncRoomBookingsFromTakwimAktiviti,
 } from "@/lib/sync-room-bookings";
+import { cancelPpdPergerakanForTakwim, syncPpdPergerakan } from "@/lib/sync-ppd-pergerakan";
 
 export type TakwimItem = {
   id: number;
@@ -36,6 +37,8 @@ export type TakwimItem = {
   tarikhKembali: Date;
   /** Boleh edit/padam oleh pengguna semasa (hanya baris takwim_aktiviti). */
   canManage: boolean;
+  /** Aktiviti memerlukan kehadiran Tuan PPD. */
+  perluPpd: boolean;
 };
 
 function monthRangeUtc(month: string): { start: Date; end: Date } | null {
@@ -137,6 +140,7 @@ export async function listTakwimForMonth(opts: {
         sektorCode: sektors.code,
         sektorName: sektors.name,
         createdByUserId: takwimAktiviti.createdByUserId,
+        perluPpd: takwimAktiviti.perluPpd,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -186,6 +190,7 @@ export async function listTakwimForMonth(opts: {
           sektorId: r.sektorId,
           createdByUserId: r.createdByUserId,
         }),
+        perluPpd: r.perluPpd,
       };
     }),
     ...otherRows.map((r) => ({
@@ -201,6 +206,7 @@ export async function listTakwimForMonth(opts: {
       tarikhPergi: new Date(r.tarikhPergi),
       tarikhKembali: new Date(r.tarikhKembali),
       canManage: false,
+      perluPpd: false,
     })),
   ].sort((a, b) => a.tarikhPergi.getTime() - b.tarikhPergi.getTime());
 }
@@ -268,6 +274,7 @@ export async function listTakwimForYearSearch(opts: {
         sektorCode: sektors.code,
         sektorName: sektors.name,
         createdByUserId: takwimAktiviti.createdByUserId,
+        perluPpd: takwimAktiviti.perluPpd,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -319,6 +326,7 @@ export async function listTakwimForYearSearch(opts: {
           sektorId: r.sektorId,
           createdByUserId: r.createdByUserId,
         }),
+        perluPpd: r.perluPpd,
       };
     }),
     ...otherRows.map((r) => ({
@@ -334,6 +342,7 @@ export async function listTakwimForYearSearch(opts: {
       tarikhPergi: new Date(r.tarikhPergi),
       tarikhKembali: new Date(r.tarikhKembali),
       canManage: false,
+      perluPpd: false,
     })),
   ].sort((a, b) => a.tarikhPergi.getTime() - b.tarikhPergi.getTime());
 }
@@ -345,6 +354,7 @@ const createTakwimSchema = z
     lokasi: z.string().trim().default(""),
     tarikhPergi: z.string().min(1, "Tarikh mula diperlukan"),
     tarikhKembali: z.string().min(1, "Tarikh tamat diperlukan"),
+    perluPpd: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
     const pergi = parseLocalInput(value.tarikhPergi);
@@ -365,7 +375,14 @@ const createTakwimSchema = z
   });
 
 export type CreateTakwimResult =
-  | { ok: true; roomSlotsBooked?: number }
+  | {
+      ok: true;
+      roomSlotsBooked?: number;
+      /** "Perlu PPD" ditanda tetapi akaun Pegawai PPD belum ditetapkan. */
+      ppdNoUser?: boolean;
+      /** Program lain Tuan PPD yang bertindih masa (amaran sahaja). */
+      ppdConflicts?: string[];
+    }
   | { ok: false; error: string };
 
 export async function createTakwimTambahan(input: unknown): Promise<CreateTakwimResult> {
@@ -401,6 +418,8 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
   const roomCode = resolveBookableRoomCode(lokasi);
 
   let roomSlotsBooked = 0;
+  let ppdNoUser = false;
+  let ppdConflicts: string[] = [];
   try {
     await db.transaction(async (tx) => {
       const inserted = await tx
@@ -413,6 +432,7 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
           tarikhKembali: kembali,
           kategori: "tambahan",
           createdByUserId: Number(user.id),
+          perluPpd: data.perluPpd,
         })
         .returning({ id: takwimAktiviti.id });
       const takwimAktivitiId = inserted[0]?.id;
@@ -432,10 +452,30 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
         roomSlotsBooked = sync.count;
       }
 
+      if (data.perluPpd && takwimAktivitiId) {
+        const ppd = await syncPpdPergerakan(tx, {
+          takwimAktivitiId,
+          perluPpd: true,
+          wasPerluPpd: false,
+          urusan,
+          lokasi,
+          pergi,
+          kembali,
+          actorUserId: Number(user.id),
+        });
+        ppdNoUser = ppd.noPpdUser;
+        ppdConflicts = ppd.conflicts;
+      }
+
       await tx.insert(auditLog).values({
         action: "CREATE_TAKWIM_TAMBAHAN",
         userId: Number(user.id),
-        detail: { takwimAktivitiId, sektorId: data.sektorId, roomSlotsBooked },
+        detail: {
+          takwimAktivitiId,
+          sektorId: data.sektorId,
+          roomSlotsBooked,
+          perluPpd: data.perluPpd,
+        },
       });
     });
   } catch (e) {
@@ -444,7 +484,9 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
 
   revalidatePath("/takwim");
   revalidatePath("/bilik");
-  return { ok: true, roomSlotsBooked };
+  revalidatePath("/dashboard");
+  revalidatePath("/my");
+  return { ok: true, roomSlotsBooked, ppdNoUser, ppdConflicts };
 }
 
 const editTakwimSchema = z
@@ -455,6 +497,7 @@ const editTakwimSchema = z
     lokasi: z.string().trim().default(""),
     tarikhPergi: z.string().min(1, "Tarikh mula diperlukan"),
     tarikhKembali: z.string().min(1, "Tarikh tamat diperlukan"),
+    perluPpd: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     const pergi = parseLocalInput(value.tarikhPergi);
@@ -485,7 +528,7 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
 
   const row = await db.query.takwimAktiviti.findFirst({
     where: and(eq(takwimAktiviti.id, data.id), eq(takwimAktiviti.aktif, true)),
-    columns: { id: true, kategori: true, sektorId: true, createdByUserId: true },
+    columns: { id: true, kategori: true, sektorId: true, createdByUserId: true, perluPpd: true },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
 
@@ -525,7 +568,10 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
   const lokasi = formatTitleCase(data.lokasi);
   const roomCode = resolveBookableRoomCode(lokasi);
 
+  const perluPpd = data.perluPpd ?? row.perluPpd;
   let roomSlotsBooked = 0;
+  let ppdNoUser = false;
+  let ppdConflicts: string[] = [];
   try {
     await db.transaction(async (tx) => {
       await tx
@@ -536,6 +582,7 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
           lokasi,
           tarikhPergi: pergi,
           tarikhKembali: kembali,
+          perluPpd,
           updatedAt: new Date(),
         })
         .where(eq(takwimAktiviti.id, data.id));
@@ -557,10 +604,30 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
         roomSlotsBooked = sync.count;
       }
 
+      // Selaraskan pergerakan Tuan PPD (cipta / kemas kini / batal) dengan aktiviti.
+      const ppd = await syncPpdPergerakan(tx, {
+        takwimAktivitiId: data.id,
+        perluPpd,
+        wasPerluPpd: row.perluPpd,
+        urusan,
+        lokasi,
+        pergi,
+        kembali,
+        actorUserId: Number(user.id),
+      });
+      ppdNoUser = ppd.noPpdUser;
+      ppdConflicts = ppd.conflicts;
+
       await tx.insert(auditLog).values({
         action: "UPDATE_TAKWIM",
         userId: Number(user.id),
-        detail: { takwimAktivitiId: data.id, kategori, sektorId: data.sektorId, roomSlotsBooked },
+        detail: {
+          takwimAktivitiId: data.id,
+          kategori,
+          sektorId: data.sektorId,
+          roomSlotsBooked,
+          perluPpd,
+        },
       });
     });
   } catch (e) {
@@ -569,7 +636,9 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
 
   revalidatePath("/takwim");
   revalidatePath("/bilik");
-  return { ok: true, roomSlotsBooked };
+  revalidatePath("/dashboard");
+  revalidatePath("/my");
+  return { ok: true, roomSlotsBooked, ppdNoUser, ppdConflicts };
 }
 
 export async function deleteTakwim(input: { id: number }): Promise<CreateTakwimResult> {
@@ -599,6 +668,7 @@ export async function deleteTakwim(input: { id: number }): Promise<CreateTakwimR
   await db.transaction(async (tx) => {
     // Lepaskan tempahan bilik yang dipaut supaya slot tidak kekal diduduki.
     await cancelRoomBookingsForTakwim(tx, [id], Number(user.id));
+    await cancelPpdPergerakanForTakwim(tx, id, Number(user.id));
     await tx
       .update(takwimAktiviti)
       .set({ aktif: false, updatedAt: new Date() })
@@ -613,5 +683,7 @@ export async function deleteTakwim(input: { id: number }): Promise<CreateTakwimR
 
   revalidatePath("/takwim");
   revalidatePath("/bilik");
+  revalidatePath("/dashboard");
+  revalidatePath("/my");
   return { ok: true };
 }

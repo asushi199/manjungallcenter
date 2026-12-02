@@ -76,7 +76,9 @@ export default function ImportClient() {
             Lajur wajib: <strong>Aktiviti</strong>, <strong>Tarikh Mula</strong>,{" "}
             <strong>Tarikh Tamat</strong>, <strong>Sektor</strong>. Masa Mula/Masa Tamat boleh
             dikosongkan; sistem guna 08:00 hingga 17:00 dan anggap sepanjang hari. Tiada lajur
-            pegawai; pegawai sendiri ambil aktiviti di Daftar Pergerakan.
+            pegawai; pegawai sendiri ambil aktiviti di Daftar Pergerakan. Lajur{" "}
+            <strong>Perlu PPD</strong> (Ya/Tidak) memasukkan aktiviti ke takwim Pegawai PPD secara
+            automatik.
           </p>
         </div>
       </div>

@@ -15,6 +15,7 @@ import {
   resolveBookableRoomCode,
   syncRoomBookingsFromTakwimAktiviti,
 } from "@/lib/sync-room-bookings";
+import { syncPpdPergerakan } from "@/lib/sync-ppd-pergerakan";
 import {
   normalizeRancanganImportRow,
   readRancanganWorkbookRows,
@@ -27,6 +28,8 @@ export type ImportRowResult = {
   takwimAktivitiId?: number;
   roomBookingCount?: number;
 };
+
+type PpdImportNote = { noPpdUser: boolean; conflicts: number } | null;
 
 export type BulkImportResult = {
   ok: number;
@@ -60,9 +63,17 @@ function rowDateRaw(row: CsvRow, keys: string[]): string {
   return "";
 }
 
-function successMessage(roomBookingCount: number): string {
+function successMessage(roomBookingCount: number, ppd: PpdImportNote): string {
   const parts = ["Aktiviti Takwim dicipta"];
   if (roomBookingCount > 0) parts.push(`${roomBookingCount} slot bilik ditempah`);
+  if (ppd) {
+    if (ppd.noPpdUser) {
+      parts.push("akaun Pegawai PPD belum ditetapkan (Pengurusan Pengguna), tidak dipaut ke takwim PPD");
+    } else {
+      parts.push("dipaut ke takwim Pegawai PPD");
+      if (ppd.conflicts > 0) parts.push(`amaran: bertindih dengan ${ppd.conflicts} program PPD lain`);
+    }
+  }
   return parts.join("; ");
 }
 
@@ -115,6 +126,7 @@ async function processRancanganRow(
           importBatchId: batchId,
           createdByUserId: adminUserId,
           aktif: true,
+          perluPpd: data.perluPpd,
         })
         .returning({ id: takwimAktiviti.id });
 
@@ -135,14 +147,30 @@ async function processRancanganRow(
         roomBookingCount = sync.count;
       }
 
-      return { takwimAktivitiId: aktiviti.id, roomBookingCount };
+      let ppd: PpdImportNote = null;
+      if (data.perluPpd) {
+        const info = await syncPpdPergerakan(tx, {
+          takwimAktivitiId: aktiviti.id,
+          perluPpd: true,
+          wasPerluPpd: false,
+          urusan: data.urusan,
+          lokasi: data.lokasi,
+          pergi: data.tarikhPergi,
+          kembali: data.tarikhKembali,
+          actorUserId: adminUserId,
+        });
+        ppd = { noPpdUser: info.noPpdUser, conflicts: info.conflicts.length };
+      }
+
+      return { takwimAktivitiId: aktiviti.id, roomBookingCount, ppd };
     });
 
     return {
       line,
       status: "OK",
-      message: successMessage(inserted.roomBookingCount),
-      ...inserted,
+      message: successMessage(inserted.roomBookingCount, inserted.ppd),
+      takwimAktivitiId: inserted.takwimAktivitiId,
+      roomBookingCount: inserted.roomBookingCount,
     };
   } catch (e) {
     return {
@@ -225,6 +253,7 @@ async function importRancanganRows(
   });
 
   revalidatePath("/dashboard");
+  revalidatePath("/my");
   revalidatePath("/takwim");
   revalidatePath("/admin/import");
 

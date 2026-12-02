@@ -137,6 +137,8 @@ export const takwimAktiviti = pgTable(
       onDelete: "set null",
     }),
     aktif: boolean("aktif").notNull().default(true),
+    /** true = aktiviti memerlukan kehadiran Tuan PPD; pergerakan dipaut dicipta automatik. */
+    perluPpd: boolean("perlu_ppd").notNull().default(false),
     sourcePergerakanId: integer("source_pergerakan_id").references(
       (): AnyPgColumn => pergerakan.id,
       {

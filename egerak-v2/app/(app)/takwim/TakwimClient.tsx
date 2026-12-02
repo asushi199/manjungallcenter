@@ -38,6 +38,7 @@ type SerializedTakwimItem = {
   tarikhPergi: string;
   tarikhKembali: string;
   canManage: boolean;
+  perluPpd: boolean;
 };
 
 type Props = {
@@ -49,9 +50,25 @@ type Props = {
   showOther: boolean;
   searchTerm: string;
   canCreateTakwim: boolean;
+  /** Nama akaun Pegawai PPD yang ditetapkan (null = belum ditetapkan). */
+  ppdUserName: string | null;
   addSektors: SektorOption[];
   items: SerializedTakwimItem[];
 };
+
+/** Mesej susulan selepas simpan: akaun PPD belum ditetapkan / bertindih dengan program PPD lain. */
+function ppdNotice(result: { ppdNoUser?: boolean; ppdConflicts?: string[] }): string | null {
+  if (result.ppdNoUser) {
+    return "Akaun Pegawai PPD belum ditetapkan, jadi aktiviti tidak dipaut ke takwim PPD. Hubungi pentadbir.";
+  }
+  const n = result.ppdConflicts?.length ?? 0;
+  if (n > 0) {
+    return `Peringatan: bertindih masa dengan ${n} program Tuan PPD lain (${result.ppdConflicts
+      ?.slice(0, 2)
+      .join(", ")}${n > 2 ? ", ..." : ""}). Tuan PPD boleh memilih untuk hadir atau tidak.`;
+  }
+  return null;
+}
 
 function monthDate(month: string) {
   return parseISO(`${month}-01T00:00:00`);
@@ -115,6 +132,7 @@ export default function TakwimClient({
   showOther,
   searchTerm,
   canCreateTakwim,
+  ppdUserName,
   addSektors,
   items,
 }: Props) {
@@ -218,7 +236,7 @@ export default function TakwimClient({
         )}
       </header>
 
-      {formOpen && canCreateTakwim && <TakwimForm addSektors={addSektors} month={month} />}
+      {formOpen && canCreateTakwim && <TakwimForm addSektors={addSektors} month={month} ppdUserName={ppdUserName} />}
 
       <section className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3 shadow-sm space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -441,6 +459,7 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
   const [editing, setEditing] = useState(false);
   const [isDeleting, startDelete] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const kind = takwimDisplayKind(item);
   const isTakwim = kind === "rancangan" || kind === "tambahan";
   const canManage = isTakwim && item.canManage;
@@ -518,6 +537,14 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
         >
           {kind === "rancangan" ? "Rancangan" : kind === "tambahan" ? "Tambahan" : "Lain-lain"}
         </span>
+        {item.perluPpd && (
+          <span
+            className="mt-0.5 shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700"
+            title="Memerlukan kehadiran Tuan PPD"
+          >
+            PPD
+          </span>
+        )}
       </button>
       {open && (
         <div className="px-3 pb-3 pl-4 sm:pl-[5.9rem] text-xs text-slate-500">
@@ -526,8 +553,9 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
               item={item}
               addSektors={addSektors}
               onCancel={() => setEditing(false)}
-              onSaved={() => {
+              onSaved={(msg) => {
                 setEditing(false);
+                setNotice(msg);
                 router.refresh();
               }}
             />
@@ -548,6 +576,13 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
                 <span className="font-semibold text-slate-600">Sektor:</span>{" "}
                 <span className="break-words">{sektorFullLabel}</span>
               </p>
+              {item.perluPpd && (
+                <p>
+                  <span className="font-semibold text-slate-600">Kehadiran Tuan PPD:</span>{" "}
+                  <span className="font-medium text-teal-700">Diperlukan</span>
+                </p>
+              )}
+              {notice && <p className="font-medium text-amber-700">{notice}</p>}
               {canManage && (
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   <button
@@ -582,11 +617,20 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
   );
 }
 
-function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: string }) {
+function TakwimForm({
+  addSektors,
+  month,
+  ppdUserName,
+}: {
+  addSektors: SektorOption[];
+  month: string;
+  ppdUserName: string | null;
+}) {
   const router = useRouter();
   const [isSubmitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [warnMsg, setWarnMsg] = useState<string | null>(null);
   const defaultDate = `${month}-01`;
 
   const lainLainOption = LOKASI_PRESETS[LOKASI_PRESETS.length - 1];
@@ -610,6 +654,7 @@ function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: 
     e.preventDefault();
     setError(null);
     setOkMsg(null);
+    setWarnMsg(null);
     // Simpan rujukan elemen borang: selepas `await`, React menetapkan
     // e.currentTarget kepada null, jadi capture di sini sebelum async.
     const formEl = e.currentTarget;
@@ -624,6 +669,7 @@ function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: 
       tarikhKembali: `${String(form.get("tarikhKembaliDate") ?? defaultDate)}T${String(
         form.get("tarikhKembaliTime") ?? "17:00",
       )}`,
+      perluPpd: form.get("perluPpd") === "on",
     };
 
     startSubmit(async () => {
@@ -637,6 +683,7 @@ function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: 
           ? `Takwim ditambah; ${result.roomSlotsBooked} slot bilik ditempah.`
           : "Takwim telah ditambah.",
       );
+      setWarnMsg(ppdNotice(result));
       formEl.reset();
       setLokasiSel(LOKASI_PRESETS[0]);
       setLokasiLain("");
@@ -720,6 +767,19 @@ function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: 
             <input name="tarikhKembaliTime" type="time" className="input w-28" defaultValue="17:00" required />
           </div>
         </div>
+        <div className="sm:col-span-2">
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" name="perluPpd" className="mt-0.5 h-4 w-4" />
+            <span>
+              <span className="font-medium">Perlu kehadiran Tuan PPD</span>
+              <span className="block text-xs text-slate-500">
+                {ppdUserName
+                  ? `Aktiviti akan masuk ke takwim ${ppdUserName} secara automatik.`
+                  : "Akaun Pegawai PPD belum ditetapkan oleh pentadbir; aktiviti belum boleh dipaut."}
+              </span>
+            </span>
+          </label>
+        </div>
         <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
           <button
             type="submit"
@@ -730,6 +790,7 @@ function TakwimForm({ addSektors, month }: { addSektors: SektorOption[]; month: 
           </button>
           {error && <span className="text-sm font-medium text-red-700">{error}</span>}
           {okMsg && <span className="text-sm font-medium text-emerald-700">{okMsg}</span>}
+          {warnMsg && <span className="text-sm font-medium text-amber-700">{warnMsg}</span>}
         </div>
       </form>
     </section>
@@ -745,7 +806,7 @@ function EditTakwimForm({
   item: SerializedTakwimItem;
   addSektors: SektorOption[];
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (notice: string | null) => void;
 }) {
   const [isSubmitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -782,6 +843,7 @@ function EditTakwimForm({
       tarikhKembali: `${String(form.get("tarikhKembaliDate") ?? endDate)}T${String(
         form.get("tarikhKembaliTime") ?? endTime,
       )}`,
+      perluPpd: form.get("perluPpd") === "on",
     };
 
     startSubmit(async () => {
@@ -790,7 +852,7 @@ function EditTakwimForm({
         setError(result.error);
         return;
       }
-      onSaved();
+      onSaved(ppdNotice(result));
     });
   }
 
@@ -833,6 +895,17 @@ function EditTakwimForm({
           <label className="label">Masa</label>
           <input name="tarikhKembaliTime" type="time" className="input w-28" defaultValue={endTime} required />
         </div>
+      </div>
+      <div className="sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            name="perluPpd"
+            className="h-4 w-4"
+            defaultChecked={item.perluPpd}
+          />
+          <span className="font-medium">Perlu kehadiran Tuan PPD</span>
+        </label>
       </div>
       <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
         <button

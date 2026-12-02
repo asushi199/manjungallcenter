@@ -35,6 +35,7 @@ Fail CSV lama masih disokong sementara melalui:
 | `Sektor` | Ya | `USTP` | Ikut kod dalam sheet `Kod Sektor` |
 | `Tempah Bilik` | Tidak | `Bilik Budiman` | Dropdown bilik terurus; akan cuba ditempah automatik |
 | `Lokasi` | Tidak | `SK Seri Manjung` | Lokasi bebas jika bukan bilik terurus |
+| `Perlu PPD` | Tidak | `Ya` | Dropdown Ya/Tidak; kosong = Tidak. `Ya` memasukkan aktiviti ke takwim akaun Pegawai PPD secara automatik |
 
 Jika `Masa Mula` dan `Masa Tamat` dikosongkan, sistem menggunakan `08:00` hingga `17:00` dan menganggap aktiviti sebagai sepanjang hari.
 
@@ -45,6 +46,15 @@ Jika `Masa Mula` dan `Masa Tamat` dikosongkan, sistem menggunakan `08:00` hingga
 - Aktiviti hanya muncul sebagai rancangan di `/takwim`.
 - Pegawai sendiri boleh mengambil aktiviti itu melalui skrin Daftar Pergerakan.
 - Baris `Bercuti` tidak diterima sebagai Rancangan Tahunan.
+
+## Kehadiran Tuan PPD (Perlu PPD)
+
+- Lajur `Perlu PPD` = `Ya` (atau kotak "Perlu kehadiran Tuan PPD" pada borang Takwim) menanda `takwim_aktiviti.perlu_ppd = true`.
+- Sistem mencipta satu `pergerakan` untuk akaun Pegawai PPD (dipaut melalui `takwim_aktiviti_id`, `role_dalam_takwim = 'ppd'`) dengan OPR status `TIADA`.
+- Akaun Pegawai PPD ditetapkan Admin di **Pengurusan Pengguna** (kunci `app_settings`: `takwim:ppd-user`). Jika belum ditetapkan, aktiviti tetap disimpan tetapi tidak dipaut (mesej amaran dipaparkan).
+- Suntingan/pemadaman aktiviti, atau nyahtanda "Perlu PPD", menyelaraskan rekod PPD. Jika Tuan PPD memadam rekodnya sendiri (tidak hadir), suntingan seterusnya tidak menghidupkannya semula.
+- Jika masa bertindih dengan program PPD lain, rekod tetap ditambah dan amaran dipaparkan.
+- Aktiviti lama tidak diubah (tiada backfill).
 
 ## Tempahan bilik/dewan automatik
 

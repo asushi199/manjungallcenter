@@ -5,6 +5,7 @@ import {
   type CsvRow,
 } from "@/lib/csv-parse";
 import { formatTitleCase } from "@/lib/format-display-text";
+import { parsePerluPpd } from "@/lib/takwim-ppd-plan";
 import {
   buildXlsxWorkbook,
   colName,
@@ -26,6 +27,8 @@ export type NormalizedRancanganRow = {
   tarikhPergi: Date;
   tarikhKembali: Date;
   fullDay: boolean;
+  /** Aktiviti memerlukan kehadiran Tuan PPD (lajur "Perlu PPD"). */
+  perluPpd: boolean;
 };
 
 export type NormalizeRancanganRowResult =
@@ -34,6 +37,7 @@ export type NormalizeRancanganRowResult =
 
 /** Bilik yang boleh ditempah (lajur "Tempah Bilik" — dropdown). */
 const TEMPAH_BILIK_OPTIONS = ["Dewan Bestari", "Bilik Budiman"] as const;
+const PERLU_PPD_OPTIONS = ["Ya", "Tidak"] as const;
 
 const RANCANGAN_HEADERS = [
   "Aktiviti",
@@ -44,6 +48,7 @@ const RANCANGAN_HEADERS = [
   "Sektor",
   "Tempah Bilik",
   "Lokasi",
+  "Perlu PPD",
 ] as const;
 
 function keyOf(label: string): string {
@@ -103,6 +108,11 @@ export function normalizeRancanganImportRow(row: CsvRow): NormalizeRancanganRowR
   const bilik = getCell(row, ["Tempah Bilik", "bilik"]);
   const lokasiText = getCell(row, ["Lokasi", "lokasi"]);
 
+  const perluPpd = parsePerluPpd(getCell(row, ["Perlu PPD", "perlu_ppd", "Hadir PPD"]));
+  if (perluPpd === null) {
+    return { ok: false, error: "Perlu PPD mesti Ya atau Tidak." };
+  }
+
   return {
     ok: true,
     data: {
@@ -112,6 +122,7 @@ export function normalizeRancanganImportRow(row: CsvRow): NormalizeRancanganRowR
       tarikhPergi: range.pergi,
       tarikhKembali: range.kembali,
       fullDay: range.fullDay,
+      perluPpd,
     },
   };
 }
@@ -133,6 +144,8 @@ function rancanganValidations(sektorCount: number): string {
   }
   const bilikCol = colName(RANCANGAN_HEADERS.indexOf("Tempah Bilik"));
   validations.push(dropdownValidation(bilikCol, `"${TEMPAH_BILIK_OPTIONS.join(",")}"`));
+  const ppdCol = colName(RANCANGAN_HEADERS.indexOf("Perlu PPD"));
+  validations.push(dropdownValidation(ppdCol, `"${PERLU_PPD_OPTIONS.join(",")}"`));
   return dataValidationsXml(validations);
 }
 
@@ -158,8 +171,19 @@ export function buildRancanganTemplateWorkbook(
           "USTP",
           "Bilik Budiman",
           "",
+          "Ya",
         ],
-        ["Lawatan Sekolah", "2026-06-15", "", "2026-06-15", "", "USTP", "", "SK Seri Manjung"],
+        [
+          "Lawatan Sekolah",
+          "2026-06-15",
+          "",
+          "2026-06-15",
+          "",
+          "USTP",
+          "",
+          "SK Seri Manjung",
+          "Tidak",
+        ],
       ],
     },
     {
@@ -178,6 +202,9 @@ export function buildRancanganTemplateWorkbook(
         ["Pilih Sektor dari senarai juntai-bawah (dropdown)."],
         ["Tempah Bilik: pilih Dewan Bestari / Bilik Budiman (dropdown) jika perlu bilik terurus."],
         ["Lokasi lain (bukan bilik terurus) → isi lajur Lokasi."],
+        [
+          "Perlu PPD: pilih Ya jika aktiviti memerlukan kehadiran Tuan PPD. Aktiviti akan masuk ke takwim Pegawai PPD secara automatik (kosong = Tidak).",
+        ],
         ["Tiada lajur pegawai — pegawai sendiri 'ambil' aktiviti di skrin Daftar Pergerakan."],
       ],
     },
