@@ -3,12 +3,15 @@ import test from "node:test";
 import {
   canAddTakwim,
   canModifyTakwimItem,
+  canSetTakwimSkop,
   compactTakwimTimeLabel,
   groupTakwimItemsByDate,
   groupTakwimItemsByWeek,
   normalizeTakwimSearchTerm,
   normalizeTakwimMonth,
+  normalizeTakwimSkop,
   parseTakwimSektorParam,
+  resolveTakwimSkop,
   serializeTakwimSektorParam,
   takwimDisplayKind,
 } from "../lib/takwim-utils";
@@ -183,4 +186,39 @@ test("Admin, Penyelia, and Timbalan manage everything across all sektors", () =>
 test("Pengguna cannot touch rancangan at all", () => {
   const pengguna = { peranan: "Pengguna", id: 100, sektorId: 5 };
   assert.equal(canModifyTakwimItem(pengguna, RANCANGAN_OWN_SEKTOR), false);
+});
+
+test("only Admin may set the Seluruh PPD skop", () => {
+  assert.equal(canSetTakwimSkop("Admin"), true);
+  for (const peranan of ["Penyelia", "Timbalan_PPD", "Ketua_Unit", "Pengguna", null, undefined]) {
+    assert.equal(canSetTakwimSkop(peranan), false);
+  }
+});
+
+test("normalizeTakwimSkop treats anything but 'ppd' as sektor", () => {
+  assert.equal(normalizeTakwimSkop("ppd"), "ppd");
+  assert.equal(normalizeTakwimSkop("sektor"), "sektor");
+  assert.equal(normalizeTakwimSkop(null), "sektor");
+  assert.equal(normalizeTakwimSkop("PPD"), "sektor");
+});
+
+test("resolveTakwimSkop: create defaults to sektor; only Admin can create Seluruh PPD", () => {
+  assert.deepEqual(resolveTakwimSkop("Pengguna", undefined), { ok: true, skop: "sektor" });
+  assert.deepEqual(resolveTakwimSkop("Ketua_Unit", "sektor"), { ok: true, skop: "sektor" });
+  assert.deepEqual(resolveTakwimSkop("Admin", "ppd"), { ok: true, skop: "ppd" });
+  for (const peranan of ["Penyelia", "Timbalan_PPD", "Ketua_Unit", "Pengguna"]) {
+    assert.equal(resolveTakwimSkop(peranan, "ppd").ok, false);
+  }
+});
+
+test("resolveTakwimSkop: non-Admin edits keep an existing Seluruh PPD skop but cannot change it", () => {
+  // Tiada skop dihantar (borang bukan Admin) → kekal 'ppd'.
+  assert.deepEqual(resolveTakwimSkop("Ketua_Unit", undefined, "ppd"), { ok: true, skop: "ppd" });
+  // Hantar nilai sama → dibenarkan.
+  assert.deepEqual(resolveTakwimSkop("Pengguna", "ppd", "ppd"), { ok: true, skop: "ppd" });
+  // Turunkan kepada sektor → ditolak.
+  assert.equal(resolveTakwimSkop("Penyelia", "sektor", "ppd").ok, false);
+  // Admin boleh naik dan turun.
+  assert.deepEqual(resolveTakwimSkop("Admin", "sektor", "ppd"), { ok: true, skop: "sektor" });
+  assert.deepEqual(resolveTakwimSkop("Admin", "ppd", "sektor"), { ok: true, skop: "ppd" });
 });

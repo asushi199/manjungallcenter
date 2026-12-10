@@ -64,6 +64,13 @@
       "when": 1779585717000,
       "tag": "0017_takwim_perlu_ppd",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1779585718000,
+      "tag": "0018_takwim_skop",
+      "breakpoints": true
     }
   ]
 }

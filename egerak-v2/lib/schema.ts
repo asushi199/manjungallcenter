@@ -139,6 +139,12 @@ export const takwimAktiviti = pgTable(
     aktif: boolean("aktif").notNull().default(true),
     /** true = aktiviti memerlukan kehadiran Tuan PPD; pergerakan dipaut dicipta automatik. */
     perluPpd: boolean("perlu_ppd").notNull().default(false),
+    /**
+     * 'sektor' = dicadangkan kepada sektor penganjur sahaja; 'ppd' = aktiviti seluruh PPD,
+     * dicadangkan kepada semua pegawai (hanya Admin boleh tetapkan). Sektor penganjur kekal
+     * dalam `sektorId` — jangan wakilkan "semua" dengan `sektorId = null`.
+     */
+    skop: text("skop").$type<"sektor" | "ppd">().notNull().default("sektor"),
     sourcePergerakanId: integer("source_pergerakan_id").references(
       (): AnyPgColumn => pergerakan.id,
       {

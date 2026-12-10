@@ -39,6 +39,8 @@ type SerializedTakwimItem = {
   tarikhKembali: string;
   canManage: boolean;
   perluPpd: boolean;
+  /** 'ppd' = aktiviti seluruh PPD (dipapar & dicadangkan kepada semua sektor). */
+  skop: "sektor" | "ppd";
 };
 
 type Props = {
@@ -52,6 +54,8 @@ type Props = {
   canCreateTakwim: boolean;
   /** Nama akaun Pegawai PPD yang ditetapkan (null = belum ditetapkan). */
   ppdUserName: string | null;
+  /** Admin sahaja: boleh tetapkan aktiviti sebagai Seluruh PPD. */
+  canSetSkop: boolean;
   addSektors: SektorOption[];
   items: SerializedTakwimItem[];
 };
@@ -133,6 +137,7 @@ export default function TakwimClient({
   searchTerm,
   canCreateTakwim,
   ppdUserName,
+  canSetSkop,
   addSektors,
   items,
 }: Props) {
@@ -236,7 +241,14 @@ export default function TakwimClient({
         )}
       </header>
 
-      {formOpen && canCreateTakwim && <TakwimForm addSektors={addSektors} month={month} ppdUserName={ppdUserName} />}
+      {formOpen && canCreateTakwim && (
+        <TakwimForm
+          addSektors={addSektors}
+          month={month}
+          ppdUserName={ppdUserName}
+          canSetSkop={canSetSkop}
+        />
+      )}
 
       <section className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3 shadow-sm space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -355,7 +367,13 @@ export default function TakwimClient({
               </div>
               <div className="space-y-2">
                 {monthGroup.weeks.map((week) => (
-                  <WeekDetails key={week.weekKey} week={week} defaultOpen addSektors={addSektors} />
+                  <WeekDetails
+                    key={week.weekKey}
+                    week={week}
+                    defaultOpen
+                    addSektors={addSektors}
+                    canSetSkop={canSetSkop}
+                  />
                 ))}
               </div>
             </section>
@@ -364,7 +382,13 @@ export default function TakwimClient({
       ) : (
         <div className="space-y-2">
           {weekGroups.map((week) => (
-            <WeekDetails key={week.weekKey} week={week} defaultOpen addSektors={addSektors} />
+            <WeekDetails
+              key={week.weekKey}
+              week={week}
+              defaultOpen
+              addSektors={addSektors}
+              canSetSkop={canSetSkop}
+            />
           ))}
         </div>
       )}
@@ -376,10 +400,12 @@ function WeekDetails({
   week,
   defaultOpen,
   addSektors,
+  canSetSkop,
 }: {
   week: TakwimWeekGroup<SerializedTakwimItem>;
   defaultOpen: boolean;
   addSektors: SektorOption[];
+  canSetSkop: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
@@ -418,7 +444,12 @@ function WeekDetails({
       </summary>
       <div className="divide-y divide-slate-100">
         {week.days.map((day) => (
-          <DateGroupSection key={day.dateKey} group={day} addSektors={addSektors} />
+          <DateGroupSection
+            key={day.dateKey}
+            group={day}
+            addSektors={addSektors}
+            canSetSkop={canSetSkop}
+          />
         ))}
       </div>
     </details>
@@ -428,9 +459,11 @@ function WeekDetails({
 function DateGroupSection({
   group,
   addSektors,
+  canSetSkop,
 }: {
   group: TakwimDateGroup<SerializedTakwimItem>;
   addSektors: SektorOption[];
+  canSetSkop: boolean;
 }) {
   const header = dateHeaderLabel(group.dateKey);
   return (
@@ -446,6 +479,7 @@ function DateGroupSection({
             key={`${item.source}-${item.takwimKategori ?? "none"}-${item.id}`}
             item={item}
             addSektors={addSektors}
+            canSetSkop={canSetSkop}
           />
         ))}
       </div>
@@ -453,7 +487,15 @@ function DateGroupSection({
   );
 }
 
-function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektors: SektorOption[] }) {
+function AgendaRow({
+  item,
+  addSektors,
+  canSetSkop,
+}: {
+  item: SerializedTakwimItem;
+  addSektors: SektorOption[];
+  canSetSkop: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -545,6 +587,14 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
             PPD
           </span>
         )}
+        {item.skop === "ppd" && (
+          <span
+            className="mt-0.5 shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700"
+            title="Aktiviti seluruh PPD — dicadangkan kepada semua pegawai"
+          >
+            Seluruh PPD
+          </span>
+        )}
       </button>
       {open && (
         <div className="px-3 pb-3 pl-4 sm:pl-[5.9rem] text-xs text-slate-500">
@@ -552,6 +602,7 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
             <EditTakwimForm
               item={item}
               addSektors={addSektors}
+              canSetSkop={canSetSkop}
               onCancel={() => setEditing(false)}
               onSaved={(msg) => {
                 setEditing(false);
@@ -580,6 +631,13 @@ function AgendaRow({ item, addSektors }: { item: SerializedTakwimItem; addSektor
                 <p>
                   <span className="font-semibold text-slate-600">Kehadiran Tuan PPD:</span>{" "}
                   <span className="font-medium text-teal-700">Diperlukan</span>
+                </p>
+              )}
+              {item.skop === "ppd" && (
+                <p>
+                  <span className="font-semibold text-slate-600">Skop:</span>{" "}
+                  <span className="font-medium text-violet-700">Seluruh PPD</span> — dicadangkan
+                  kepada semua pegawai semasa Daftar Pergerakan
                 </p>
               )}
               {notice && <p className="font-medium text-amber-700">{notice}</p>}
@@ -621,10 +679,12 @@ function TakwimForm({
   addSektors,
   month,
   ppdUserName,
+  canSetSkop,
 }: {
   addSektors: SektorOption[];
   month: string;
   ppdUserName: string | null;
+  canSetSkop: boolean;
 }) {
   const router = useRouter();
   const [isSubmitting, startSubmit] = useTransition();
@@ -670,6 +730,8 @@ function TakwimForm({
         form.get("tarikhKembaliTime") ?? "17:00",
       )}`,
       perluPpd: form.get("perluPpd") === "on",
+      // Hanya Admin menghantar skop; pelayan menolak 'ppd' daripada peranan lain.
+      ...(canSetSkop ? { skop: form.get("skopPpd") === "on" ? "ppd" : "sektor" } : {}),
     };
 
     startSubmit(async () => {
@@ -780,6 +842,20 @@ function TakwimForm({
             </span>
           </label>
         </div>
+        {canSetSkop && (
+          <div className="sm:col-span-2">
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" name="skopPpd" className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="font-medium">Aktiviti seluruh PPD</span>
+                <span className="block text-xs text-slate-500">
+                  Dipapar dalam takwim semua sektor dan dicadangkan kepada semua pegawai semasa
+                  Daftar Pergerakan. Sektor di atas kekal sebagai penganjur.
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
         <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
           <button
             type="submit"
@@ -800,11 +876,13 @@ function TakwimForm({
 function EditTakwimForm({
   item,
   addSektors,
+  canSetSkop,
   onCancel,
   onSaved,
 }: {
   item: SerializedTakwimItem;
   addSektors: SektorOption[];
+  canSetSkop: boolean;
   onCancel: () => void;
   onSaved: (notice: string | null) => void;
 }) {
@@ -844,6 +922,8 @@ function EditTakwimForm({
         form.get("tarikhKembaliTime") ?? endTime,
       )}`,
       perluPpd: form.get("perluPpd") === "on",
+      // Bukan Admin: tiada skop dihantar → pelayan kekalkan skop sedia ada.
+      ...(canSetSkop ? { skop: form.get("skopPpd") === "on" ? "ppd" : "sektor" } : {}),
     };
 
     startSubmit(async () => {
@@ -907,6 +987,19 @@ function EditTakwimForm({
           <span className="font-medium">Perlu kehadiran Tuan PPD</span>
         </label>
       </div>
+      {canSetSkop && (
+        <div className="sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="skopPpd"
+              className="h-4 w-4"
+              defaultChecked={item.skop === "ppd"}
+            />
+            <span className="font-medium">Aktiviti seluruh PPD</span>
+          </label>
+        </div>
+      )}
       <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
         <button
           type="submit"
