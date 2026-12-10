@@ -350,3 +350,32 @@ daripada membantu: majoriti pegawai pergi ke tempat berlainan, jadi senarai penu
   `/api/cron/backup`, `vercel.json` crons, `uploadFileViaGas` dalam `gas-upload.ts`.
 - Jadual `app_settings` (migrasi `0016_app_settings.sql`) untuk `backup:last`.
 - Nav Admin: Sandaran Data. Docs SETUP-V2 §F dikemas kini (dual layer).
+
+## Takwim: skop "Seluruh PPD" ditetapkan Admin (2026-12-10)
+
+Atas permintaan pengguna, keputusan 2026-07-15 ("Tiada field `skop`") dipinda: kini ada
+kes sebenar aktiviti seluruh PPD di luar Budiman/Bestari yang patut dipilih semua pegawai.
+
+- **Lajur baharu `takwim_aktiviti.skop`** (`'sektor'` lalai | `'ppd'`), migrasi
+  `0018_takwim_skop.sql` + CHECK `takwim_aktiviti_skop_check`. Medan eksplisit seperti
+  dirancang — `sektor_id` kekal sebagai sektor penganjur, BUKAN `NULL` untuk "semua".
+- **Kebenaran:** hanya `Admin` boleh tetapkan/tukar skop (`canSetTakwimSkop`,
+  `resolveTakwimSkop` dalam `lib/takwim-utils.ts`). Peranan lain yang boleh edit aktiviti
+  itu masih boleh ubah medan lain; skop dikekalkan (borang bukan Admin tidak menghantar
+  `skop`; jika dihantar dan berbeza → ditolak).
+- **Cadangan Daftar Pergerakan** (`listUrusanTemplatesForDay`): aktiviti master takwim
+  sektor sendiri **atau** `skop = 'ppd'`. Akaun tanpa sektor kini menerima aktiviti
+  seluruh PPD (dahulu terus `[]`). Rakan sektor (peer) kekal sektor sendiri sahaja.
+- **Halaman Takwim:** aktiviti `ppd` sentiasa dipapar walau apa sektor ditapis; lencana
+  ungu "Seluruh PPD" + baris "Skop" dalam butiran. Kotak semak "Aktiviti seluruh PPD"
+  pada borang Tambah/Edit hanya untuk Admin. Audit `CREATE_TAKWIM_TAMBAHAN` /
+  `UPDATE_TAKWIM` merekod `skop`.
+- **Belum dibuat:** lajur skop pada import Rancangan Tahunan (Excel) — Admin boleh
+  tandakan selepas import melalui Edit.
+- Disahkan: `tsc`, eslint fail berkaitan, `npm test` (1 kegagalan `gas-upload` sedia ada
+  di `main`, tidak berkaitan), `npm run build`; migrasi pada Postgres 16 tempatan (semua
+  fail + `db:migrate` dari 0017, idempoten); E2E Playwright pada DB tempatan: Admin tambah
+  aktiviti PPD → Pengguna sektor lain nampak di Takwim & Cadangan urusan; Ketua Unit tiada
+  pilihan; Edit Admin nyahtanda → `sektor`.
+- **Pengeluaran:** jalankan `npm run db:migrate` sebelum/semasa deploy (lajur baharu dibaca
+  oleh query Takwim & Daftar Pergerakan).

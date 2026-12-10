@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { and, desc, eq, gte, isNull, lte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, inArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { withDbTimeout } from "@/lib/db-timeout";
@@ -599,17 +599,18 @@ export type UrusanTemplate = {
 };
 
 /**
- * Cadangan urusan (aktiviti) pada tarikh tertentu — sektor sendiri sahaja.
+ * Cadangan urusan (aktiviti) pada tarikh tertentu — sektor sendiri + aktiviti seluruh PPD.
  *
- * Dua sumber, kedua-duanya ditapis kepada sektor pengguna:
+ * Dua sumber:
  *  1. `pergerakan` rakan sektor — kes biasa satu sektor keluar bersama.
  *  2. Aktiviti master Takwim (Rancangan Tahunan + Tambahan) yang belum ada pegawai
- *     bertanggungjawab, supaya pegawai boleh "ambil" aktiviti sektornya sendiri.
+ *     bertanggungjawab, supaya pegawai boleh "ambil" aktiviti sektornya sendiri — serta
+ *     aktiviti `skop = 'ppd'` (ditetapkan Admin) yang dicadangkan kepada SEMUA pegawai,
+ *     termasuk akaun tanpa sektor.
  *
- * Sektor lain sengaja TIDAK dicadangkan. Kebanyakan pegawai pergi ke tempat berlainan,
- * jadi ia hanya menambah bunyi; dan seorang pegawai tidak akan "ambil" rancangan tahunan
- * sektor lain. Aktiviti seluruh PPD biasanya di Bilik Budiman / Dewan Bestari, yang sudah
- * dicadangkan berasingan melalui tempahan bilik.
+ * Aktiviti sektor lain (skop 'sektor') sengaja TIDAK dicadangkan. Kebanyakan pegawai pergi
+ * ke tempat berlainan, jadi ia hanya menambah bunyi. Aktiviti seluruh PPD di Bilik Budiman /
+ * Dewan Bestari juga dicadangkan berasingan melalui tempahan bilik.
  *
  * Tidak pulang nama pegawai.
  */
@@ -621,35 +622,39 @@ export async function listUrusanTemplatesForDay(ymdDate: string): Promise<Urusan
     user.sektorId != null && Number.isFinite(Number(user.sektorId))
       ? Number(user.sektorId)
       : null;
-  if (ownSektorId == null) return [];
 
   const start = new Date(`${ymdDate}T00:00:00+08:00`);
   const end = new Date(`${ymdDate}T23:59:59+08:00`);
-  const rows = await withDbTimeout(
-    db
-      .select({
-        urusan: pergerakan.urusan,
-        lokasi: pergerakan.lokasi,
-        tarikhPergi: pergerakan.tarikhPergi,
-        tarikhKembali: pergerakan.tarikhKembali,
-      })
-      .from(pergerakan)
-      .where(
-        and(
-          eq(pergerakan.aktif, true),
-          eq(pergerakan.jenis, "Pergerakan"),
-          eq(pergerakan.sektorId, ownSektorId),
-          lte(pergerakan.tarikhPergi, end),
-          gte(pergerakan.tarikhKembali, start),
-        ),
-      )
-      .orderBy(desc(pergerakan.tarikhPergi))
-      .limit(500),
-  );
+  // Tiada sektor → tiada rakan sektor; hanya aktiviti seluruh PPD.
+  const rows =
+    ownSektorId == null
+      ? []
+      : await withDbTimeout(
+          db
+            .select({
+              urusan: pergerakan.urusan,
+              lokasi: pergerakan.lokasi,
+              tarikhPergi: pergerakan.tarikhPergi,
+              tarikhKembali: pergerakan.tarikhKembali,
+            })
+            .from(pergerakan)
+            .where(
+              and(
+                eq(pergerakan.aktif, true),
+                eq(pergerakan.jenis, "Pergerakan"),
+                eq(pergerakan.sektorId, ownSektorId),
+                lte(pergerakan.tarikhPergi, end),
+                gte(pergerakan.tarikhKembali, start),
+              ),
+            )
+            .orderBy(desc(pergerakan.tarikhPergi))
+            .limit(500),
+        );
 
   // Aktiviti Takwim (Rancangan Tahunan + Tambahan sektor) tanpa pegawai bertanggungjawab —
   // hanya wujud sebagai takwim_aktiviti (tiada pergerakan), jadi gabungkan supaya turut
-  // jadi cadangan untuk pegawai "ambil" semasa Daftar Pergerakan.
+  // jadi cadangan untuk pegawai "ambil" semasa Daftar Pergerakan. Aktiviti seluruh PPD
+  // (skop 'ppd') dicadangkan kepada semua pegawai tanpa mengira sektor.
   const masterRows = await withDbTimeout(
     db
       .select({
@@ -664,7 +669,9 @@ export async function listUrusanTemplatesForDay(ymdDate: string): Promise<Urusan
           eq(takwimAktiviti.aktif, true),
           inArray(takwimAktiviti.kategori, ["rancangan", "tambahan"]),
           isNull(takwimAktiviti.sourcePergerakanId),
-          eq(takwimAktiviti.sektorId, ownSektorId),
+          ownSektorId == null
+            ? eq(takwimAktiviti.skop, "ppd")
+            : or(eq(takwimAktiviti.sektorId, ownSektorId), eq(takwimAktiviti.skop, "ppd")),
           lte(takwimAktiviti.tarikhPergi, end),
           gte(takwimAktiviti.tarikhKembali, start),
         ),

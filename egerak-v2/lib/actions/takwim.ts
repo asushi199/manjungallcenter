@@ -11,8 +11,11 @@ import { requireUser } from "@/lib/rbac";
 import {
   canModifyTakwimItem,
   normalizeTakwimSearchTerm,
+  normalizeTakwimSkop,
+  resolveTakwimSkop,
   type TakwimKategori,
   type TakwimModUser,
+  type TakwimSkop,
 } from "@/lib/takwim-utils";
 import { formatTitleCase } from "@/lib/format-display-text";
 import {
@@ -39,6 +42,8 @@ export type TakwimItem = {
   canManage: boolean;
   /** Aktiviti memerlukan kehadiran Tuan PPD. */
   perluPpd: boolean;
+  /** 'ppd' = aktiviti seluruh PPD (dipapar & dicadangkan kepada semua sektor). */
+  skop: TakwimSkop;
 };
 
 function monthRangeUtc(month: string): { start: Date; end: Date } | null {
@@ -125,7 +130,10 @@ export async function listTakwimForMonth(opts: {
   ];
   if (opts.sektorIds !== "all") {
     if (opts.sektorIds.length === 0) return [];
-    masterConditions.push(inArray(takwimAktiviti.sektorId, opts.sektorIds));
+    // Aktiviti seluruh PPD sentiasa dipapar, walau apa pun sektor ditapis.
+    masterConditions.push(
+      or(inArray(takwimAktiviti.sektorId, opts.sektorIds), eq(takwimAktiviti.skop, "ppd"))!,
+    );
     otherConditions.push(inArray(pergerakan.sektorId, opts.sektorIds));
   }
 
@@ -141,6 +149,7 @@ export async function listTakwimForMonth(opts: {
         sektorName: sektors.name,
         createdByUserId: takwimAktiviti.createdByUserId,
         perluPpd: takwimAktiviti.perluPpd,
+        skop: takwimAktiviti.skop,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -191,6 +200,7 @@ export async function listTakwimForMonth(opts: {
           createdByUserId: r.createdByUserId,
         }),
         perluPpd: r.perluPpd,
+        skop: normalizeTakwimSkop(r.skop),
       };
     }),
     ...otherRows.map((r) => ({
@@ -207,6 +217,7 @@ export async function listTakwimForMonth(opts: {
       tarikhKembali: new Date(r.tarikhKembali),
       canManage: false,
       perluPpd: false,
+      skop: "sektor" as const,
     })),
   ].sort((a, b) => a.tarikhPergi.getTime() - b.tarikhPergi.getTime());
 }
@@ -259,7 +270,10 @@ export async function listTakwimForYearSearch(opts: {
 
   if (opts.sektorIds !== "all") {
     if (opts.sektorIds.length === 0) return [];
-    masterConditions.push(inArray(takwimAktiviti.sektorId, opts.sektorIds));
+    // Aktiviti seluruh PPD sentiasa dipapar, walau apa pun sektor ditapis.
+    masterConditions.push(
+      or(inArray(takwimAktiviti.sektorId, opts.sektorIds), eq(takwimAktiviti.skop, "ppd"))!,
+    );
     otherConditions.push(inArray(pergerakan.sektorId, opts.sektorIds));
   }
 
@@ -275,6 +289,7 @@ export async function listTakwimForYearSearch(opts: {
         sektorName: sektors.name,
         createdByUserId: takwimAktiviti.createdByUserId,
         perluPpd: takwimAktiviti.perluPpd,
+        skop: takwimAktiviti.skop,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -327,6 +342,7 @@ export async function listTakwimForYearSearch(opts: {
           createdByUserId: r.createdByUserId,
         }),
         perluPpd: r.perluPpd,
+        skop: normalizeTakwimSkop(r.skop),
       };
     }),
     ...otherRows.map((r) => ({
@@ -343,6 +359,7 @@ export async function listTakwimForYearSearch(opts: {
       tarikhKembali: new Date(r.tarikhKembali),
       canManage: false,
       perluPpd: false,
+      skop: "sektor" as const,
     })),
   ].sort((a, b) => a.tarikhPergi.getTime() - b.tarikhPergi.getTime());
 }
@@ -355,6 +372,8 @@ const createTakwimSchema = z
     tarikhPergi: z.string().min(1, "Tarikh mula diperlukan"),
     tarikhKembali: z.string().min(1, "Tarikh tamat diperlukan"),
     perluPpd: z.boolean().default(false),
+    /** Hanya Admin boleh menghantar 'ppd' (disemak dalam action). */
+    skop: z.enum(["sektor", "ppd"]).optional(),
   })
   .superRefine((value, ctx) => {
     const pergi = parseLocalInput(value.tarikhPergi);
@@ -399,6 +418,9 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
   if (scope.ids && !scope.ids.includes(data.sektorId)) {
     return { ok: false, error: "Sektor di luar skop kebenaran anda." };
   }
+  const skopResult = resolveTakwimSkop(user.peranan, data.skop);
+  if (!skopResult.ok) return skopResult;
+  const skop = skopResult.skop;
 
   const sektor = await db.query.sektors.findFirst({
     where: eq(sektors.id, data.sektorId),
@@ -433,6 +455,7 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
           kategori: "tambahan",
           createdByUserId: Number(user.id),
           perluPpd: data.perluPpd,
+          skop,
         })
         .returning({ id: takwimAktiviti.id });
       const takwimAktivitiId = inserted[0]?.id;
@@ -475,6 +498,7 @@ export async function createTakwimTambahan(input: unknown): Promise<CreateTakwim
           sektorId: data.sektorId,
           roomSlotsBooked,
           perluPpd: data.perluPpd,
+          skop,
         },
       });
     });
@@ -498,6 +522,8 @@ const editTakwimSchema = z
     tarikhPergi: z.string().min(1, "Tarikh mula diperlukan"),
     tarikhKembali: z.string().min(1, "Tarikh tamat diperlukan"),
     perluPpd: z.boolean().optional(),
+    /** Tiada = kekalkan skop sedia ada. Hanya Admin boleh menukarnya. */
+    skop: z.enum(["sektor", "ppd"]).optional(),
   })
   .superRefine((value, ctx) => {
     const pergi = parseLocalInput(value.tarikhPergi);
@@ -528,7 +554,14 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
 
   const row = await db.query.takwimAktiviti.findFirst({
     where: and(eq(takwimAktiviti.id, data.id), eq(takwimAktiviti.aktif, true)),
-    columns: { id: true, kategori: true, sektorId: true, createdByUserId: true, perluPpd: true },
+    columns: {
+      id: true,
+      kategori: true,
+      sektorId: true,
+      createdByUserId: true,
+      perluPpd: true,
+      skop: true,
+    },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
 
@@ -543,6 +576,10 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
   ) {
     return { ok: false, error: "Anda tiada kebenaran mengubah aktiviti ini." };
   }
+
+  const skopResult = resolveTakwimSkop(user.peranan, data.skop, normalizeTakwimSkop(row.skop));
+  if (!skopResult.ok) return skopResult;
+  const skop = skopResult.skop;
 
   // Hanya sahkan skop jika sektor benar-benar ditukar.
   if (data.sektorId !== row.sektorId) {
@@ -583,6 +620,7 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
           tarikhPergi: pergi,
           tarikhKembali: kembali,
           perluPpd,
+          skop,
           updatedAt: new Date(),
         })
         .where(eq(takwimAktiviti.id, data.id));
@@ -627,6 +665,7 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
           sektorId: data.sektorId,
           roomSlotsBooked,
           perluPpd,
+          skop,
         },
       });
     });

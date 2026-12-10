@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/rbac";
 import { TZ } from "@/lib/dates";
 import {
   canAddTakwim,
+  canSetTakwimSkop,
   normalizeTakwimMonth,
   normalizeTakwimSearchTerm,
   parseTakwimSektorParam,
@@ -66,6 +67,7 @@ export default async function TakwimPage({
       searchTerm={searchTerm}
       canCreateTakwim={canCreateTakwim}
       ppdUserName={ppdUserName}
+      canSetSkop={canSetTakwimSkop(user.peranan)}
       addSektors={sektors
         .filter((s) => allowedAddSektorIds == null || allowedAddSektorIds.includes(s.id))
         .map((s) => ({ id: s.id, code: s.code, name: s.name }))}

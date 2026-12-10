@@ -5,6 +5,8 @@ import type { UserPeranan } from "@/lib/roles";
 export type TakwimSektorSelection = number[] | "all";
 export type TakwimKategori = "tambahan" | null;
 export type TakwimDisplayKind = "rancangan" | "tambahan" | "lain";
+/** 'sektor' = sektor penganjur sahaja; 'ppd' = aktiviti seluruh PPD (semua pegawai). */
+export type TakwimSkop = "sektor" | "ppd";
 
 export type TakwimGroupItem = {
   id: number;
@@ -111,6 +113,33 @@ export function canModifyTakwimItem(user: TakwimModUser, item: TakwimModItem): b
     default:
       return false;
   }
+}
+
+/** Hanya Admin boleh menetapkan atau menukar skop "Seluruh PPD". */
+export function canSetTakwimSkop(peranan: TakwimActorPeranan): boolean {
+  return peranan === "Admin";
+}
+
+export function normalizeTakwimSkop(value: unknown): TakwimSkop {
+  return value === "ppd" ? "ppd" : "sektor";
+}
+
+/**
+ * Skop akhir untuk cipta / kemas kini aktiviti takwim.
+ * - `requested` tiada (undefined) = kekalkan `current` ('sektor' semasa cipta).
+ * - Bukan Admin tidak boleh menukar skop — sama ada naik ke 'ppd' atau turun ke 'sektor' —
+ *   tetapi masih boleh menyunting medan lain aktiviti yang sudah 'ppd' (jika dibenarkan).
+ */
+export function resolveTakwimSkop(
+  peranan: TakwimActorPeranan,
+  requested: TakwimSkop | undefined,
+  current: TakwimSkop = "sektor",
+): { ok: true; skop: TakwimSkop } | { ok: false; error: string } {
+  if (requested == null || requested === current) return { ok: true, skop: current };
+  if (!canSetTakwimSkop(peranan)) {
+    return { ok: false, error: "Hanya Admin boleh menukar skop Seluruh PPD." };
+  }
+  return { ok: true, skop: requested };
 }
 
 export function takwimDisplayKind(item: {
