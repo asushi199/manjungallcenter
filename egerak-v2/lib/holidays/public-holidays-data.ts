@@ -4,7 +4,7 @@
  *   npx tsx scripts/generate-public-holidays.ts
  *
  * Tahun diliputi: 2025, 2026, 2027, 2028
- * Sumber: date-holidays (MY/Perak) — dijana 2026-05-24
+ * Sumber: jadual rasmi JPM (2027); tahun lain date-holidays (MY/Perak) — dijana 2026-12-23
  */
 
 export type PublicHolidayRow = {
@@ -170,6 +170,10 @@ export const PERAK_PUBLIC_HOLIDAYS: readonly PublicHolidayRow[] = [
     "name": "Hari Tahun Baru"
   },
   {
+    "date": "2027-01-22",
+    "name": "Hari Thaipusam"
+  },
+  {
     "date": "2027-02-06",
     "name": "Tahun Baru Cina"
   },
@@ -179,18 +183,18 @@ export const PERAK_PUBLIC_HOLIDAYS: readonly PublicHolidayRow[] = [
   },
   {
     "date": "2027-02-08",
-    "name": "Tahun Baru Cina"
+    "name": "Cuti ganti Tahun Baru Cina"
   },
   {
     "date": "2027-02-24",
     "name": "Hari Nuzul Al-Quran"
   },
   {
-    "date": "2027-03-09",
+    "date": "2027-03-10",
     "name": "Hari Raya Aidil Fitri"
   },
   {
-    "date": "2027-03-10",
+    "date": "2027-03-11",
     "name": "Hari Raya Aidil Fitri"
   },
   {
@@ -198,8 +202,12 @@ export const PERAK_PUBLIC_HOLIDAYS: readonly PublicHolidayRow[] = [
     "name": "Hari Pekerja"
   },
   {
-    "date": "2027-05-16",
+    "date": "2027-05-17",
     "name": "Hari Raya Haji"
+  },
+  {
+    "date": "2027-05-20",
+    "name": "Hari Wesak"
   },
   {
     "date": "2027-06-06",
@@ -210,8 +218,16 @@ export const PERAK_PUBLIC_HOLIDAYS: readonly PublicHolidayRow[] = [
     "name": "Hari Keputeraan Yang di-Pertuan Agong"
   },
   {
-    "date": "2027-08-14",
+    "date": "2027-06-08",
+    "name": "Cuti ganti Awal Muharram"
+  },
+  {
+    "date": "2027-08-15",
     "name": "Hari Keputeraan Nabi Muhammad S.A.W."
+  },
+  {
+    "date": "2027-08-16",
+    "name": "Cuti ganti Hari Keputeraan Nabi Muhammad S.A.W."
   },
   {
     "date": "2027-08-31",
