@@ -44,11 +44,9 @@ export type TakwimItem = {
   perluPpd: boolean;
   /** 'ppd' = aktiviti seluruh PPD (dipapar & dicadangkan kepada semua sektor). */
   skop: TakwimSkop;
-  /** Diurus di NEXa Manjung (disegerakkan) — baca sahaja di SentRa. */
-  diurusNexa?: boolean;
 };
 
-const MESEJ_DIURUS_NEXA = "Aktiviti ini diurus di NEXa Manjung. Sila ubah di sana.";
+const MESEJ_DIURUS_USTP = "Aktiviti ini diurus oleh USTP dan tidak boleh diubah di sini.";
 
 function monthRangeUtc(month: string): { start: Date; end: Date } | null {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
@@ -205,7 +203,6 @@ export async function listTakwimForMonth(opts: {
           createdByUserId: r.createdByUserId,
           nexaRef: r.nexaRef,
         }),
-        diurusNexa: r.nexaRef != null,
         perluPpd: r.perluPpd,
         skop: normalizeTakwimSkop(r.skop),
       };
@@ -350,7 +347,6 @@ export async function listTakwimForYearSearch(opts: {
           createdByUserId: r.createdByUserId,
           nexaRef: r.nexaRef,
         }),
-        diurusNexa: r.nexaRef != null,
         perluPpd: r.perluPpd,
         skop: normalizeTakwimSkop(r.skop),
       };
@@ -575,7 +571,7 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
     },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
-  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_NEXA };
+  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_USTP };
 
   const kategori: "rancangan" | "tambahan" =
     row.kategori === "rancangan" ? "rancangan" : "tambahan";
@@ -703,7 +699,7 @@ export async function deleteTakwim(input: { id: number }): Promise<CreateTakwimR
     columns: { id: true, kategori: true, sektorId: true, createdByUserId: true, nexaRef: true },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
-  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_NEXA };
+  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_USTP };
 
   const kategori: "rancangan" | "tambahan" =
     row.kategori === "rancangan" ? "rancangan" : "tambahan";
