@@ -27,6 +27,7 @@ type Row = { date: string; name: string };
 const OFFICIAL_BY_YEAR: Record<number, Row[]> = {
   // https://www.kabinet.gov.my/storage/2026/08/HKA_2027.pdf (lajur Perak)
   // "Cuti ganti" tiada dalam jadual JPM: hari kelepasan jatuh pada Ahad, diganti hari bekerja berikutnya.
+  // 8 Jun belum disahkan: KPM masih mengiranya hari persekolahan.
   2027: [
     { date: "2027-01-01", name: "Hari Tahun Baru" },
     { date: "2027-01-22", name: "Hari Thaipusam" },
@@ -41,7 +42,7 @@ const OFFICIAL_BY_YEAR: Record<number, Row[]> = {
     { date: "2027-05-20", name: "Hari Wesak" },
     { date: "2027-06-06", name: "Awal Muharram" },
     { date: "2027-06-07", name: "Hari Keputeraan Yang di-Pertuan Agong" },
-    { date: "2027-06-08", name: "Cuti ganti Awal Muharram" },
+    { date: "2027-06-08", name: "Cuti ganti Awal Muharram (belum disahkan)" },
     { date: "2027-08-15", name: "Hari Keputeraan Nabi Muhammad S.A.W." },
     { date: "2027-08-16", name: "Cuti ganti Hari Keputeraan Nabi Muhammad S.A.W." },
     { date: "2027-08-31", name: "Hari Kebangsaan" },
