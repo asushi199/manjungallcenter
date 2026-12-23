@@ -379,3 +379,15 @@ kes sebenar aktiviti seluruh PPD di luar Budiman/Bestari yang patut dipilih semu
   pilihan; Edit Admin nyahtanda → `sektor`.
 - **Pengeluaran:** jalankan `npm run db:migrate` sebelum/semasa deploy (lajur baharu dibaca
   oleh query Takwim & Daftar Pergerakan).
+
+## 2026-12-23 - Takwim USTP disegerakkan daripada NEXa Manjung
+
+- Takwim sektor USTP kini diurus di NEXa. NEXa menghantar setiap tarikh ke `POST /api/nexa/takwim`
+  (`Authorization: Bearer NEXA_SYNC_KUNCI`; dikecualikan daripada middleware log masuk).
+- Lajur baharu `takwim_aktiviti.nexa_ref` (unik, migrasi `0019_takwim_nexa_ref.sql`). Rekod dengan `nexa_ref`
+  baca sahaja di SentRa untuk semua peranan; butiran memaparkan "Takwim USTP di NEXa Manjung".
+- Arahan: `simpan` (cipta/kemas kini ikut rujukan), `pautan` (paut rekod sedia ada tanpa mengubahnya), `padam`.
+  Hanya sektor USTP. Tempahan bilik dan pergerakan Tuan PPD guna helper sedia ada dalam satu transaksi;
+  slot bertembung = 409 dan tiada apa-apa disimpan. Pelaku audit/tempahan = Ketua Unit USTP, jika tiada Admin terawal.
+- Kod: `lib/nexa-takwim-input.ts`, `lib/nexa-takwim.ts`, `app/api/nexa/takwim/route.ts`; ujian `tests/nexa-takwim.test.ts`.
+- **Pengeluaran:** jalankan `npm run db:migrate` sebelum deploy dan tetapkan `NEXA_SYNC_KUNCI` di Vercel.

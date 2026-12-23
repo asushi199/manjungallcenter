@@ -71,6 +71,13 @@
       "when": 1779585718000,
       "tag": "0018_takwim_skop",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1779585719000,
+      "tag": "0019_takwim_nexa_ref",
+      "breakpoints": true
     }
   ]
 }

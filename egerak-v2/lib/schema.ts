@@ -145,6 +145,8 @@ export const takwimAktiviti = pgTable(
      * dalam `sektorId` — jangan wakilkan "semua" dengan `sektorId = null`.
      */
     skop: text("skop").$type<"sektor" | "ppd">().notNull().default("sektor"),
+    /** Rujukan sesi NEXa Manjung; bukan null = diurus di NEXa, baca sahaja di SentRa. */
+    nexaRef: text("nexa_ref"),
     sourcePergerakanId: integer("source_pergerakan_id").references(
       (): AnyPgColumn => pergerakan.id,
       {
@@ -163,6 +165,7 @@ export const takwimAktiviti = pgTable(
     sourcePergerakanIdx: uniqueIndex("takwim_aktiviti_source_pergerakan_idx").on(
       t.sourcePergerakanId,
     ),
+    nexaRefIdx: uniqueIndex("takwim_aktiviti_nexa_ref_idx").on(t.nexaRef),
   }),
 );
 
