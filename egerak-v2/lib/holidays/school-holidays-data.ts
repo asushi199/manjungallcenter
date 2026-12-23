@@ -52,4 +52,66 @@ export const SCHOOL_HOLIDAY_RANGES: HolidayRange[] = [
     name: "Cuti Akhir Persekolahan Tahun 2026",
     note: "Cuti sekolah KPM",
   },
+  // 2027 — Kumpulan B (Kalendar Akademik Tahun 2027, Lampiran B)
+  {
+    start: "2027-03-06",
+    end: "2027-03-14",
+    name: "Cuti Penggal 1, Tahun 2027",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-05-22",
+    end: "2027-06-06",
+    name: "Cuti Pertengahan Tahun 2027",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-08-28",
+    end: "2027-09-05",
+    name: "Cuti Penggal 2, Tahun 2027",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-12-04",
+    end: "2027-12-31",
+    name: "Cuti Akhir Persekolahan Tahun 2027",
+    note: "Cuti sekolah KPM",
+  },
+  // 2027 — cuti tambahan perayaan KPM, Kumpulan B (Lampiran C); bukan cuti umum
+  {
+    start: "2027-02-05",
+    end: "2027-02-05",
+    name: "Cuti Tambahan KPM – Tahun Baru Cina",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-02-09",
+    end: "2027-02-12",
+    name: "Cuti Tambahan KPM – Tahun Baru Cina",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-05-18",
+    end: "2027-05-19",
+    name: "Cuti Tambahan KPM – Hari Raya Haji",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-05-21",
+    end: "2027-05-21",
+    name: "Cuti Tambahan KPM – Hari Wesak",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-10-27",
+    end: "2027-10-27",
+    name: "Cuti Tambahan KPM – Deepavali",
+    note: "Cuti sekolah KPM",
+  },
+  {
+    start: "2027-10-29",
+    end: "2027-10-29",
+    name: "Cuti Tambahan KPM – Deepavali",
+    note: "Cuti sekolah KPM",
+  },
 ];
