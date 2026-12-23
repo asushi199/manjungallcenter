@@ -219,7 +219,7 @@ export const PERAK_PUBLIC_HOLIDAYS: readonly PublicHolidayRow[] = [
   },
   {
     "date": "2027-06-08",
-    "name": "Cuti ganti Awal Muharram"
+    "name": "Cuti ganti Awal Muharram (belum disahkan)"
   },
   {
     "date": "2027-08-15",
