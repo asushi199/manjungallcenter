@@ -385,7 +385,7 @@ kes sebenar aktiviti seluruh PPD di luar Budiman/Bestari yang patut dipilih semu
 - Takwim sektor USTP kini diurus di NEXa. NEXa menghantar setiap tarikh ke `POST /api/nexa/takwim`
   (`Authorization: Bearer NEXA_SYNC_KUNCI`; dikecualikan daripada middleware log masuk).
 - Lajur baharu `takwim_aktiviti.nexa_ref` (unik, migrasi `0019_takwim_nexa_ref.sql`). Rekod dengan `nexa_ref`
-  baca sahaja di SentRa untuk semua peranan; butiran memaparkan "Takwim USTP di NEXa Manjung".
+  baca sahaja di SentRa untuk semua peranan; tiada label sumber dipaparkan; cubaan ubah ditolak dengan mesej "diurus oleh USTP".
 - Arahan: `simpan` (cipta/kemas kini ikut rujukan), `pautan` (paut rekod sedia ada tanpa mengubahnya), `padam`.
   Hanya sektor USTP. Tempahan bilik dan pergerakan Tuan PPD guna helper sedia ada dalam satu transaksi;
   slot bertembung = 409 dan tiada apa-apa disimpan. Pelaku audit/tempahan = Ketua Unit USTP, jika tiada Admin terawal.
