@@ -44,7 +44,11 @@ export type TakwimItem = {
   perluPpd: boolean;
   /** 'ppd' = aktiviti seluruh PPD (dipapar & dicadangkan kepada semua sektor). */
   skop: TakwimSkop;
+  /** Diurus di NEXa Manjung (disegerakkan) — baca sahaja di SentRa. */
+  diurusNexa?: boolean;
 };
+
+const MESEJ_DIURUS_NEXA = "Aktiviti ini diurus di NEXa Manjung. Sila ubah di sana.";
 
 function monthRangeUtc(month: string): { start: Date; end: Date } | null {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
@@ -150,6 +154,7 @@ export async function listTakwimForMonth(opts: {
         createdByUserId: takwimAktiviti.createdByUserId,
         perluPpd: takwimAktiviti.perluPpd,
         skop: takwimAktiviti.skop,
+        nexaRef: takwimAktiviti.nexaRef,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -198,7 +203,9 @@ export async function listTakwimForMonth(opts: {
           kategori,
           sektorId: r.sektorId,
           createdByUserId: r.createdByUserId,
+          nexaRef: r.nexaRef,
         }),
+        diurusNexa: r.nexaRef != null,
         perluPpd: r.perluPpd,
         skop: normalizeTakwimSkop(r.skop),
       };
@@ -290,6 +297,7 @@ export async function listTakwimForYearSearch(opts: {
         createdByUserId: takwimAktiviti.createdByUserId,
         perluPpd: takwimAktiviti.perluPpd,
         skop: takwimAktiviti.skop,
+        nexaRef: takwimAktiviti.nexaRef,
         tarikhPergi: takwimAktiviti.tarikhPergi,
         tarikhKembali: takwimAktiviti.tarikhKembali,
       })
@@ -340,7 +348,9 @@ export async function listTakwimForYearSearch(opts: {
           kategori,
           sektorId: r.sektorId,
           createdByUserId: r.createdByUserId,
+          nexaRef: r.nexaRef,
         }),
+        diurusNexa: r.nexaRef != null,
         perluPpd: r.perluPpd,
         skop: normalizeTakwimSkop(r.skop),
       };
@@ -561,9 +571,11 @@ export async function updateTakwim(input: unknown): Promise<CreateTakwimResult> 
       createdByUserId: true,
       perluPpd: true,
       skop: true,
+      nexaRef: true,
     },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
+  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_NEXA };
 
   const kategori: "rancangan" | "tambahan" =
     row.kategori === "rancangan" ? "rancangan" : "tambahan";
@@ -688,9 +700,10 @@ export async function deleteTakwim(input: { id: number }): Promise<CreateTakwimR
 
   const row = await db.query.takwimAktiviti.findFirst({
     where: and(eq(takwimAktiviti.id, id), eq(takwimAktiviti.aktif, true)),
-    columns: { id: true, kategori: true, sektorId: true, createdByUserId: true },
+    columns: { id: true, kategori: true, sektorId: true, createdByUserId: true, nexaRef: true },
   });
   if (!row) return { ok: false, error: "Aktiviti tidak dijumpai." };
+  if (row.nexaRef) return { ok: false, error: MESEJ_DIURUS_NEXA };
 
   const kategori: "rancangan" | "tambahan" =
     row.kategori === "rancangan" ? "rancangan" : "tambahan";

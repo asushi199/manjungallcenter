@@ -83,6 +83,8 @@ export type TakwimModItem = {
   kategori: "rancangan" | "tambahan";
   sektorId: number | null;
   createdByUserId: number | null;
+  /** Aktiviti diurus di NEXa Manjung — baca sahaja di SentRa. */
+  nexaRef?: string | null;
 };
 
 /**
@@ -95,6 +97,9 @@ export type TakwimModItem = {
  * Skop edit dan padam adalah sama.
  */
 export function canModifyTakwimItem(user: TakwimModUser, item: TakwimModItem): boolean {
+  // Sunting hanya di NEXa: perubahan di sini akan ditimpa oleh penyegerakan seterusnya.
+  if (item.nexaRef) return false;
+
   if (
     item.kategori === "tambahan" &&
     item.createdByUserId != null &&

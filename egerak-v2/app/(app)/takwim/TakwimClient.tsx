@@ -41,6 +41,8 @@ type SerializedTakwimItem = {
   perluPpd: boolean;
   /** 'ppd' = aktiviti seluruh PPD (dipapar & dicadangkan kepada semua sektor). */
   skop: "sektor" | "ppd";
+  /** Diurus di NEXa Manjung — baca sahaja di sini. */
+  diurusNexa?: boolean;
 };
 
 type Props = {
@@ -638,6 +640,12 @@ function AgendaRow({
                   <span className="font-semibold text-slate-600">Skop:</span>{" "}
                   <span className="font-medium text-violet-700">Seluruh PPD</span> — dicadangkan
                   kepada semua pegawai semasa Daftar Pergerakan
+                </p>
+              )}
+              {item.diurusNexa && (
+                <p>
+                  <span className="font-semibold text-slate-600">Sumber:</span> Takwim USTP di NEXa
+                  Manjung — ubah atau padam di NEXa
                 </p>
               )}
               {notice && <p className="font-medium text-amber-700">{notice}</p>}
